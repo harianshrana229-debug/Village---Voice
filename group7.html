@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<title>ગ્રામ અવાજ / Village Voice</title>
+
+<style>
+body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(#87ceeb,#b3e5fc);overflow-x:hidden}
+.sky{position:fixed;inset:0;z-index:0}
+.sun{position:absolute;top:30px;left:30px;width:110px;height:110px;background:radial-gradient(circle,#fff59d,#ffeb3b);border-radius:50%;box-shadow:0 0 60px rgba(255,235,59,.9)}
+.cloud{position:absolute;width:140px;height:50px;background:#fff;border-radius:50px;animation:moveClouds 50s linear infinite}
+.cloud:before,.cloud:after{content:"";position:absolute;background:#fff;width:60px;height:60px;top:-25px;border-radius:50%}
+.cloud:before{left:20px}.cloud:after{right:20px}
+.cloud.c1{top:90px;left:-200px}
+.cloud.c2{top:160px;left:-350px;animation-duration:65s}
+@keyframes moveClouds{to{transform:translateX(140vw)}}
+.bird{position:absolute;left:-50px;font-size:22px;animation:flyBird 35s linear infinite}
+.bird.b2{top:190px;animation-duration:45s}
+@keyframes flyBird{to{transform:translateX(130vw)}}
+.land{position:fixed;bottom:0;width:100%;height:160px;background:linear-gradient(#4caf50,#2e7d32)}
+nav{position:fixed;right:0;top:0;height:100%;width:180px;background:#0288d1;display:flex;flex-direction:column;padding-top:20px;z-index:3}
+nav button{background:#fff;color:#0288d1;border:none;margin:10px;padding:10px;border-radius:10px;font-weight:bold;cursor:pointer}
+main{margin-right:200px;padding:20px;position:relative;z-index:2}
+section{display:none}section.active{display:block}
+.container{background:rgba(255,255,255,.95);max-width:520px;margin:auto;padding:20px;border-radius:16px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+h2{text-align:center;color:#01579b}
+textarea{width:100%;padding:10px;border-radius:8px;border:2px solid #ddd}
+button.main{width:100%;padding:12px;margin-top:10px;background:linear-gradient(to right,#03a9f4,#0288d1);color:#fff;border:none;border-radius:10px}
+.voice{background:#2e7d32}
+.problem{background:#f1f9ff;border:2px solid #e3f2fd;padding:12px;border-radius:10px;margin-top:10px}
+.vote-btn{padding:6px 10px;border-radius:6px;border:none;margin-right:8px}
+.like{background:#2e7d32;color:#fff}
+.dislike{background:#c62828;color:#fff}
+canvas{margin-top:20px;background:#fff;border-radius:10px}
+.language-btn{width:45%;padding:12px;margin:10px 2%;font-size:18px;cursor:pointer;border-radius:10px;border:none;color:#fff;font-weight:bold}
+.lang-gu{background:#2e7d32}.lang-en{background:#0288d1}
+#currentLang{text-align:center;font-weight:bold;color:#01579b;margin-top:10px}
+</style>
+</head>
+
+<body>
+
+<div class="sky">
+ <div class="sun"></div>
+ <div class="cloud c1"></div>
+ <div class="cloud c2"></div>
+ <div class="bird">🐦</div>
+ <div class="bird b2">🐦</div>
+</div>
+<div class="land"></div>
+
+<nav>
+ <button onclick="showHome()">🏠 Home</button>
+ <button onclick="showSection('submit')">🕊️ New Complaints</button>
+ <button onclick="showSection('view')">📢 Complaints</button>
+ <button onclick="showSection('graph')">📊 Results</button>
+ <button onclick="showSection('help')">📞 Helpline</button>
+ <button onclick="switchLanguage()">🌐 Switch Language</button>
+</nav>
+
+<main>
+
+<section id="home" class="active">
+ <div class="container" id="languageSelect">
+  <h2>Choose Language / ભાષા પસંદ કરો</h2>
+  <button class="language-btn lang-gu" onclick="setLanguage('gu')">ગુજરાતી</button>
+  <button class="language-btn lang-en" onclick="setLanguage('en')">English</button>
+ </div>
+
+ <div class="container" id="homeContent" style="display:none;">
+  <h2 id="homeTitle"></h2>
+  <p id="homeText" style="text-align:center;font-size:18px;"></p>
+  <button class="main" onclick="showSection('submit')" id="homeBtn"></button>
+  <div id="currentLang"></div>
+ </div>
+</section>
+
+<section id="submit">
+ <div class="container">
+  <h2 id="submitTitle"></h2>
+  <textarea id="text" rows="4"></textarea>
+  <button class="main voice" onclick="startVoice()" id="voiceBtn"></button>
+  <button class="main" onclick="addProblem()" id="sendBtn"></button>
+ </div>
+</section>
+
+<section id="view">
+ <div class="container">
+  <h2 id="viewTitle"></h2>
+  <div id="problemList"></div>
+ </div>
+</section>
+
+<section id="graph">
+ <div class="container">
+  <h2 id="graphTitle"></h2>
+  <canvas id="chart" width="400" height="300"></canvas>
+ </div>
+</section>
+
+<section id="help">
+ <div class="container">
+  <h2 id="helpTitle"></h2>
+  <div>🚰 Vijaybhai Patel – 9876543210</div>
+  <div>⚡ Maheshbhai Solanki – 9898012345</div>
+  <div>🧹 Rekhaben Chaudhary – 9723456789</div>
+  <div>🚑 Dr. Kiranbhai Shah – 9811122334</div>
+  <div>🛣️ Nitinbhai Rathod – 9667788990</div>
+  <div>👮 Hardikbhai Parmar – 9900123456</div>
+ </div>
+</section>
+
+</main>
+
+<script>
+let problems=[];
+let language='gu';
+let userVotes={};
+let guVoice=null;
+
+/* ===== LOCAL STORAGE ===== */
+function saveProblems(){
+ localStorage.setItem("villageProblems",JSON.stringify(problems));
+}
+function loadProblems(){
+ const data=localStorage.getItem("villageProblems");
+ if(data) problems=JSON.parse(data);
+}
+
+/* ===== NAV ===== */
+function showHome(){showSection('home')}
+function showSection(id){
+ document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ if(id==="graph") drawPieChart();
+}
+
+/* ===== LANGUAGE ===== */
+function setLanguage(lang){
+ language=lang;
+ document.getElementById('languageSelect').style.display='none';
+ document.getElementById('homeContent').style.display='block';
+ updateLanguageContent();
+}
+function switchLanguage(){
+ language=language==='gu'?'en':'gu';
+ updateLanguageContent();
+}
+function updateLanguageContent(){
+ if(language==='gu'){
+  homeTitle.innerText="ગ્રામ અવાજમાં આપનું સ્વાગત છે";
+  homeText.innerText="તમારી ફરિયાદ વિસ્તારના નામ સાથે લખો";
+  homeBtn.innerText="ફરિયાદ કરો";
+  submitTitle.innerText="નવી ફરિયાદ";
+  voiceBtn.innerText="🎤 બોલીને ફરિયાદ કરો";
+  sendBtn.innerText="📨 મોકલો";
+  viewTitle.innerText="ગામની ફરિયાદો";
+  graphTitle.innerText="પરિણામ";
+  helpTitle.innerText="જરૂરી સહાય સંપર્ક";
+  currentLang.innerText="વર્તમાન ભાષા: ગુજરાતી";
+ }else{
+  homeTitle.innerText="Welcome to Village Voice";
+  homeText.innerText="Write your complaint with area name";
+  homeBtn.innerText="Go to Complaint";
+  submitTitle.innerText="New Complaint";
+  voiceBtn.innerText="🎤 Speak Complaint";
+  sendBtn.innerText="📨 Send";
+  viewTitle.innerText="Complaints";
+  graphTitle.innerText="Results";
+  helpTitle.innerText="Helpline";
+  currentLang.innerText="Current Language: English";
+ }
+ renderProblems();
+ drawPieChart();
+}
+
+/* ===== COMPLAINTS ===== */
+function addProblem(){
+ let t=text.value.trim();
+ if(!t){alert(language==='gu'?"ફરિયાદ લખો":"Write a complaint");return;}
+ problems.push({text:t,like:0,dislike:0});
+ saveProblems();
+ text.value="";
+ userVotes={};
+ renderProblems();
+}
+
+function renderProblems(){
+ problemList.innerHTML="";
+ problems.forEach((p,i)=>{
+  problemList.innerHTML+=`
+  <div class="problem">
+   <p>${p.text}</p>
+   <button class="vote-btn like" onclick="vote(${i},'like')" ${userVotes[i]?'disabled':''}>👍 ${p.like}</button>
+   <button class="vote-btn dislike" onclick="vote(${i},'dislike')" ${userVotes[i]?'disabled':''}>👎 ${p.dislike}</button>
+  </div>`;
+ });
+}
+
+function vote(i,type){
+ if(userVotes[i])return;
+ problems[i][type]++;
+ userVotes[i]=type;
+ saveProblems();
+ renderProblems();
+ drawPieChart();
+}
+
+/* ===== PIE CHART ===== */
+function drawPieChart(){
+ let ctx=chart.getContext("2d");
+ ctx.clearRect(0,0,400,300);
+ let l=problems.reduce((s,p)=>s+p.like,0);
+ let d=problems.reduce((s,p)=>s+p.dislike,0);
+ if(!l&&!d)return;
+ let total=l+d,start=0;
+ let la=(l/total)*Math.PI*2;
+ ctx.fillStyle="#2e7d32";
+ ctx.beginPath();ctx.moveTo(200,150);ctx.arc(200,150,100,start,start+la);ctx.fill();
+ ctx.fillStyle="#c62828";
+ ctx.beginPath();ctx.moveTo(200,150);ctx.arc(200,150,100,start+la,start+Math.PI*2);ctx.fill();
+}
+
+/* ===== VOICE INPUT ===== */
+function startVoice(){
+ if(!('webkitSpeechRecognition'in window)){alert("Use Chrome");return;}
+ let r=new webkitSpeechRecognition();
+ r.lang=language==='gu'?'gu-IN':'en-US';
+ r.onresult=e=>text.value+=" "+e.results[0][0].transcript;
+ r.start();
+}
+
+/* ===== LOAD ===== */
+window.onload=()=>{
+ loadProblems();
+ updateLanguageContent();
+};
+</script>
+
+</body>
+</html>
